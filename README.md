@@ -1,7 +1,4 @@
 <div align="center">
-  <!-- Replace this path with your actual animated logo GIF -->
-  <img src="./assets/animated-logo.gif" alt="IRCTE Animated Logo" width="150" />
-  
   <h1>🚆 IRCTE</h1>
   <p><b>Modern Railway Reservation System</b></p>
   <p><i>A next-generation web application designed to provide a premium, high-speed train booking experience.</i></p>
@@ -11,29 +8,15 @@
 
 ## 🌟 Overview
 
-**IRCTE** (Indian Railway Catering and Tourism Experience) is built to elevate the standard booking process. Powered by Next.js and Tailwind CSS, it offers a seamless, cinematic user interface for searching routes, selecting classes, and choosing seats. 
-
-<!-- Primary UI Screenshot -->
-<div align="center">
-</div>
+**IRCTE** (Indian Railway Catering and Tourism Experience) is built to elevate the standard booking process. It is a demonstration: trains, fares and tickets are examples, nothing is charged, and it is not affiliated with IRCTC or Indian Railways. Powered by Next.js and Tailwind CSS, it offers a seamless, cinematic user interface for searching routes, selecting classes, and choosing seats. 
 
 ## ✨ Features
 
 ### 🔍 Dynamic Search Flow
 Search for trains with destination, date, and class preferences. URL-synchronized parameters ensure your search state perfectly persists across page reloads.
 
-<!-- Add a short GIF of your search bar working here -->
-<div align="center">
-  <img src="./assets/search-flow.gif" alt="Search Flow Demonstration" style="border-radius: 8px; margin: 15px 0;" />
-</div>
-
 ### 💺 Interactive Seat Selection
 Features visual layout mapping of train coaches. The interface automatically adapts the layout based on travel class (e.g., 2x2 grid for Executive Chair Car, and 2+3 layout for Sleeper classes).
-
-<!-- Add a short GIF of the user clicking on seats here -->
-<div align="center">
-  <img src="./assets/seat-selection.gif" alt="Seat Selection Demonstration" style="border-radius: 8px; margin: 15px 0;" />
-</div>
 
 ### ⚙️ Context-Aware Engine & UI
 * **Seat Preference Engine:** Context-aware dropdowns offer smart selections like Aisle/Window options for Chair Cars, and Lower/Middle/Upper/Side options for Sleeper classes.
@@ -55,9 +38,11 @@ First, install the project dependencies:
 
 ```bash
 npm install
+```
 
 Run the development server:
 
+```bash
 npm run dev
 ```
 
@@ -68,6 +53,10 @@ Open [http://localhost:3015](http://localhost:3015) with your browser to see the
 - `src/app/page.tsx`: The stunning landing page featuring the hero section and initial search form.
 - `src/app/search/page.tsx`: Search results page displaying available trains, dynamic journey durations, and class availability.
 - `src/app/seat-selection/page.tsx`: The interactive seat mapper and trip summary sidebar, complete with preference selection.
+- `src/app/review/page.tsx`: Passenger details and the demo checkout.
+- `src/app/ticket/page.tsx`: The ticket with its QR code, ready to print or save as a PDF.
+- `src/lib/booking.ts`: Trains, fares, seats and the trip that travels between the pages in the URL.
+- `src/lib/useBooking.ts`: The last booking, kept until the browser tab is closed.
 - `src/app/globals.css`: Global Tailwind directives and CSS variables.
 
 ## 📄 License

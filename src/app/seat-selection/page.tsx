@@ -3,30 +3,35 @@
 import Link from 'next/link';
 import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-
-const BOOKED_SEATS = [2, 5, 12, 18, 19, 24];
+import { BOOKED_SEATS, MAX_SEATS, describeSeat, formatDate, formatTime, isChairCar as hasChairs, price, readTrip, rupees, seatCount, tripQuery } from '@/lib/booking';
 
 function SeatSelectionContent() {
-  const searchParams = useSearchParams();
-  const selectedClass = searchParams.get('class') || 'Executive Class';
-  const isChairCar = ['Executive Class', 'AC Chair Car'].includes(selectedClass);
+  const trip = readTrip(useSearchParams());
+  const code = trip.fare.code;
+  const isChairCar = hasChairs(code);
 
-  const [selectedSeats, setSelectedSeats] = useState<number[]>([7]);
+  const [selectedSeats, setSelectedSeats] = useState<number[]>(trip.seats.length > 0 ? trip.seats : [7]);
   const [preference, setPreference] = useState('No Preference');
 
   function toggleSeat(i: number) {
-    if (BOOKED_SEATS.includes(i)) return;
-    setSelectedSeats(prev =>
-      prev.includes(i) ? prev.filter(s => s !== i) : [...prev, i]
-    );
+    setSelectedSeats(prev => {
+      if (prev.includes(i)) return prev.filter(s => s !== i);
+      return prev.length < MAX_SEATS ? [...prev, i].sort((a, b) => a - b) : prev;
+    });
   }
 
-  const baseFare = isChairCar ? 2845 : 1850;
-  const catering = isChairCar ? 365 : 0;
-  const taxes = 112;
-  const total = (baseFare + catering + taxes) * selectedSeats.length;
+  // Swaps the chosen seats for the same number of free ones of that kind.
+  function applyPreference(kind: string) {
+    setPreference(kind);
+    if (kind === 'No Preference') return;
+    const free = Array.from({ length: seatCount(code) }, (_, idx) => idx + 1)
+      .filter(seat => !BOOKED_SEATS.includes(seat) && describeSeat(code, seat).kind === kind);
+    setSelectedSeats(prev => free.slice(0, Math.max(1, prev.length)));
+  }
 
-  const preferenceOptions = isChairCar 
+  const cost = price(trip.fare, selectedSeats.length);
+
+  const preferenceOptions = isChairCar
     ? ['No Preference', 'Window Seat', 'Aisle Seat']
     : ['No Preference', 'Lower', 'Middle', 'Upper', 'Side Lower', 'Side Upper'];
 
@@ -36,9 +41,9 @@ function SeatSelectionContent() {
 {/* Left: Seat Selection Canvas */}
 <div className="lg:col-span-8 space-y-8">
 <div className="flex flex-col gap-2">
-<h1 className="text-4xl md:text-5xl font-black tracking-tighter text-on-surface">{selectedClass}</h1>
+<h1 className="text-4xl md:text-5xl font-black tracking-tighter text-on-surface">{trip.className}</h1>
 <p className="text-on-surface-variant font-medium tracking-wide flex items-center gap-2">
-<span className="material-symbols-outlined text-sm">info</span> Coach {isChairCar ? 'E1' : 'B1'} • {isChairCar ? '2x2 Premium Seating' : 'Sleeper Seating'}
+<span className="material-symbols-outlined text-sm">info</span> Coach {trip.coach} • {isChairCar ? '2x2 Premium Seating' : 'Sleeper Seating'}
                     </p>
 </div>
 {/* Legend */}
@@ -59,7 +64,7 @@ function SeatSelectionContent() {
 </div>
 </div>
 {/* Train Coach Layout */}
-<div className="bg-surface-container-low rounded-3xl p-8 md:p-12 relative overflow-hidden">
+<div className="bg-surface-container-low rounded-3xl p-4 py-8 md:p-12 relative overflow-hidden">
 {/* Glass Texture Decoration */}
 <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/5 blur-3xl rounded-full"></div>
 <div className="relative z-10 max-w-lg mx-auto">
@@ -71,14 +76,14 @@ function SeatSelectionContent() {
 
 {isChairCar ? (
     <div className="grid grid-cols-5 gap-y-8">
-    {Array.from({ length: 32 }).map((_, idx) => {
+    {Array.from({ length: seatCount(code) }).map((_, idx) => {
         const i = idx + 1;
         const isBooked = BOOKED_SEATS.includes(i);
         const isSelected = selectedSeats.includes(i);
-        const seatLabel = Math.ceil(i/4) + String.fromCharCode(64 + ((i-1)%4 + 1));
+        const seatLabel = describeSeat(code, i).label;
         const colInRow = (i-1)%4;
 
-        let classes = "w-12 h-14 md:w-16 md:h-18 rounded-xl flex flex-col items-center justify-center transition-all duration-300 relative group ";
+        let classes = "w-12 h-14 md:w-16 md:h-18 justify-self-center rounded-xl flex flex-col items-center justify-center transition-all duration-300 relative group ";
         if (isBooked) {
             classes += "bg-inverse-surface/5 cursor-not-allowed";
         } else if (isSelected) {
@@ -92,7 +97,7 @@ function SeatSelectionContent() {
                 {colInRow === 2 && (
                     <div className="col-span-1 flex items-center justify-center text-[10px] font-bold text-on-surface-variant/20 uppercase tracking-widest rotate-90">Aisle</div>
                 )}
-                <div className={classes} onClick={() => toggleSeat(i)} title={isBooked ? 'Seat already booked' : isSelected ? 'Click to deselect' : 'Click to select'}>
+                <button type="button" disabled={isBooked} aria-pressed={isSelected} aria-label={`Seat ${seatLabel}, ${describeSeat(code, i).kind}`} className={classes} onClick={() => toggleSeat(i)} title={isBooked ? 'Seat already booked' : isSelected ? 'Click to deselect' : 'Click to select'}>
                     <span className="text-[10px] font-bold opacity-60 mb-1">{seatLabel}</span>
                     <span className={`material-symbols-outlined ${isSelected ? '' : 'text-on-surface-variant'}`} style={isSelected ? {fontVariationSettings: "'FILL' 1"} : undefined}>
                         event_seat
@@ -102,14 +107,14 @@ function SeatSelectionContent() {
                             <span className="material-symbols-outlined text-on-surface-variant/20">block</span>
                         </div>
                     )}
-                </div>
+                </button>
             </div>
         );
     })}
     </div>
 ) : (
     <div className="grid grid-cols-6 gap-y-6">
-    {Array.from({ length: 25 }).map((_, idx) => {
+    {Array.from({ length: seatCount(code) }).map((_, idx) => {
         const i = idx + 1;
         const isBooked = BOOKED_SEATS.includes(i);
         const isSelected = selectedSeats.includes(i);
@@ -124,17 +129,17 @@ function SeatSelectionContent() {
         if (pos === 3) { colClass = 'col-start-1'; typeLabel = 'SL'; }
         if (pos === 4) { colClass = 'col-start-2'; typeLabel = 'SU'; }
         
-        let classes = `w-12 h-14 md:w-16 md:h-18 rounded-xl flex flex-col items-center justify-center transition-all duration-300 relative group cursor-pointer ${colClass} `;
+        let classes = `w-12 h-14 md:w-16 md:h-18 justify-self-center rounded-xl flex flex-col items-center justify-center transition-all duration-300 relative group ${colClass} `;
         if (isBooked) classes += "bg-inverse-surface/5 cursor-not-allowed";
-        else if (isSelected) classes += "bg-primary text-white shadow-xl scale-105";
-        else classes += "bg-surface-container-highest hover:bg-primary-container/20 hover:scale-105";
+        else if (isSelected) classes += "bg-primary text-white shadow-xl scale-105 cursor-pointer";
+        else classes += "bg-surface-container-highest hover:bg-primary-container/20 hover:scale-105 cursor-pointer";
 
         return (
             <div key={i} className="contents">
                 {pos === 0 && (
                     <div className="col-start-3 row-span-1 flex items-center justify-center text-[10px] font-bold text-on-surface-variant/20 uppercase tracking-widest rotate-90">Aisle</div>
                 )}
-                <div className={classes} onClick={() => toggleSeat(i)} title={isBooked ? 'Booked' : 'Select Seat'}>
+                <button type="button" disabled={isBooked} aria-pressed={isSelected} aria-label={`Berth ${seatLabel}, ${describeSeat(code, i).kind}`} className={classes} onClick={() => toggleSeat(i)} title={isBooked ? 'Booked' : 'Select Seat'}>
                     <span className="text-[10px] font-bold opacity-60 mb-1">{seatLabel}</span>
                     <span className="text-[10px] font-black">{typeLabel}</span>
                     {isBooked && (
@@ -142,7 +147,7 @@ function SeatSelectionContent() {
                             <span className="material-symbols-outlined text-on-surface-variant/40">block</span>
                         </div>
                     )}
-                </div>
+                </button>
             </div>
         );
     })}
@@ -158,7 +163,7 @@ function SeatSelectionContent() {
 </div>
 </div>
 {/* Right: Trip Summary Sidebar */}
-<aside className="lg:col-span-4 sticky top-24 space-y-6">
+<aside className="lg:col-span-4 lg:sticky top-24 space-y-6">
 <div className="bg-surface-container-lowest p-8 rounded-3xl shadow-xl shadow-slate-900/5 relative overflow-hidden group">
 {/* Subtle Gradient Accent */}
 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-bl-full transform transition-transform group-hover:scale-110"></div>
@@ -176,13 +181,13 @@ function SeatSelectionContent() {
 <div className="flex-1 space-y-6">
 <div>
 <p className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Departure</p>
-<h3 className="text-lg font-bold leading-none">New Delhi</h3>
-<p className="text-sm text-on-surface-variant">06:00 AM, NDLS</p>
+<h3 className="text-lg font-bold leading-tight">{trip.from.city}</h3>
+<p className="text-sm text-on-surface-variant">{formatTime(trip.train.departs)}, {trip.from.code} • {formatDate(trip.date)}</p>
 </div>
 <div>
 <p className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Arrival</p>
-<h3 className="text-lg font-bold leading-none">Varanasi Jn</h3>
-<p className="text-sm text-on-surface-variant">02:00 PM, BSB</p>
+<h3 className="text-lg font-bold leading-tight">{trip.to.city}</h3>
+<p className="text-sm text-on-surface-variant">{formatTime(trip.arrives)}, {trip.to.code} • {formatDate(trip.date, trip.daysLater)}</p>
 </div>
 </div>
 </div>
@@ -195,20 +200,21 @@ function SeatSelectionContent() {
 <span className="material-symbols-outlined text-primary">train</span>
 </div>
 <div>
-<p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Train 22436</p>
-<p className="text-sm font-bold">RailConnect Exp</p>
+<p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Train {trip.train.number}</p>
+<p className="text-sm font-bold">{trip.train.name}</p>
 </div>
 </div>
-<span className="text-xs font-bold px-2 py-1 bg-white rounded text-primary">{selectedClass}</span>
+<span className="text-xs font-bold px-2 py-1 bg-white rounded text-primary">{trip.className}</span>
 </div>
 
 {/* Preference Dropdown */}
 <div className="p-4 bg-surface-container-low rounded-2xl">
-  <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2">Seat Preference</label>
-  <select 
+  <label htmlFor="preference" className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2">Seat Preference</label>
+  <select
+    id="preference"
     className="w-full bg-white border border-outline-variant rounded-lg p-2 text-sm font-semibold focus:ring-2 focus:ring-primary focus:border-primary outline-none"
     value={preference}
-    onChange={(e) => setPreference(e.target.value)}
+    onChange={(e) => applyPreference(e.target.value)}
   >
     {preferenceOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
   </select>
@@ -217,37 +223,34 @@ function SeatSelectionContent() {
 {/* Seats selected info */}
 {selectedSeats.length > 0 && (
   <div className="p-3 bg-primary/5 rounded-xl text-sm font-semibold text-primary">
-    Selected: {selectedSeats.map(s => {
-      if (isChairCar) return Math.ceil(s/4) + String.fromCharCode(64 + ((s-1)%4 + 1));
-      else return s.toString();
-    }).join(', ')}
+    Selected: {selectedSeats.map(seat => describeSeat(code, seat).label).join(', ')}
+    {selectedSeats.length === MAX_SEATS && ` (the most for one booking)`}
   </div>
 )}
 {/* Price Breakdown */}
 <div className="space-y-4 pt-4">
 <div className="flex justify-between text-sm text-on-surface-variant">
 <span>Base Fare × {selectedSeats.length}</span>
-<span>₹ {(baseFare * selectedSeats.length).toLocaleString()}</span>
+<span>{rupees(cost.base)}</span>
 </div>
 <div className="flex justify-between text-sm text-on-surface-variant">
 <span>Catering Charges</span>
-<span>₹ {(catering * selectedSeats.length).toLocaleString()}</span>
+<span>{rupees(cost.catering)}</span>
 </div>
 <div className="flex justify-between text-sm text-on-surface-variant">
-<span>Taxes &amp; Fees</span>
-<span>₹ {(taxes * selectedSeats.length).toLocaleString()}</span>
+<span>GST (5%)</span>
+<span>{rupees(cost.gst)}</span>
 </div>
 <div className="pt-4 flex justify-between items-end border-t border-outline-variant/30">
 <div>
 <p className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Total Amount</p>
-<p className="text-3xl font-black tracking-tighter">₹ {total.toLocaleString()}</p>
+<p className="text-3xl font-black tracking-tighter">{rupees(cost.total)}</p>
 </div>
-<span className="text-[10px] font-bold text-primary underline cursor-pointer">View Details</span>
 </div>
 </div>
 {/* Action Button */}
 {selectedSeats.length > 0 ? (
-  <Link href="/review" className="w-full py-5 rounded-2xl bg-gradient-to-br from-primary to-primary-container text-white font-black tracking-tight text-lg shadow-lg shadow-primary/20 hover:shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-3 group">
+  <Link href={`/review?${tripQuery(trip, { class: trip.className, seats: selectedSeats.join(',') })}`} className="w-full py-5 rounded-2xl bg-gradient-to-br from-primary to-primary-container text-white font-black tracking-tight text-lg shadow-lg shadow-primary/20 hover:shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-3 group">
                             Proceed to Payment
                             <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
   </Link>
@@ -274,10 +277,15 @@ function SeatSelectionContent() {
   );
 }
 
+// Starts afresh when the trip in the address changes.
+function SeatSelection() {
+  return <SeatSelectionContent key={useSearchParams().toString()} />;
+}
+
 export default function Page() {
   return (
     <Suspense fallback={<div className="pt-32 text-center">Loading seat selection...</div>}>
-      <SeatSelectionContent />
+      <SeatSelection />
     </Suspense>
   );
 }

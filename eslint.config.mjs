@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // CommonJS scripts that made the first version of the pages.
+    "convert_html_to_jsx.js",
+    "extract_theme.js",
   ]),
 ]);
 
